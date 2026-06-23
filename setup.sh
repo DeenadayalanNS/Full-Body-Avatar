@@ -1,31 +1,26 @@
 #!/bin/bash
 # ============================================================================
-# setup.sh — add MusePose + MuseTalk (isolated venvs) inside the MuseV pod
+# setup.sh — MusePose + MuseTalk on ANY GPU pod (generic PyTorch/Ubuntu image)
 # ============================================================================
-# Run INSIDE a RunPod pod launched from the MuseV image (anchorxia/musev:latest).
-# MuseV itself is already in that image; this adds the other two tools + weights.
-#   cd runpod_muse_trio && bash setup.sh
+# Works on a plain pod (no MuseV image needed). Builds Python 3.10 venvs with
+# all dependency fixes, downloads weights. Run:  cd Full-Body-Avatar && bash setup.sh
 # ============================================================================
 set -e
 cd "$(dirname "$0")"
 KIT="$(pwd)"
-WS="$(cd .. && pwd)"   # typically /workspace
+WS="$(cd .. && pwd)"
 
 echo "==================== system deps ===================="
 apt-get update -qq || true
 apt-get install -y -qq git git-lfs wget ffmpeg python3.10 python3.10-venv python3.10-dev > /dev/null || true
 git lfs install || true
+nvidia-smi --query-gpu=name,memory.total --format=csv,noheader || { echo "NO GPU"; exit 1; }
 
 echo "==================== clone repos ===================="
 cd "$WS"
-[ -d MuseV ]    || git clone https://github.com/TMElyralab/MuseV.git
 [ -d MusePose ] || git clone https://github.com/TMElyralab/MusePose.git
 [ -d MuseTalk ] || git clone https://github.com/TMElyralab/MuseTalk.git
-# MuseV weights
-[ -d MuseV/checkpoints ] && [ -n "$(ls -A MuseV/checkpoints 2>/dev/null)" ] || \
-    git clone https://huggingface.co/TMElyralab/MuseV MuseV/checkpoints
 
-# ============================================================================
 echo "==================== MusePose venv ===================="
 cd "$WS/MusePose"
 python3.10 -m venv .venv-mp
@@ -43,10 +38,9 @@ $MIM install mmengine ; $MIM install "mmcv==2.0.1" ; $MIM install "mmdet==3.1.0"
 $PIP install -q chumpy==0.70 --no-build-isolation
 $MIM install "mmpose==1.1.0"
 $PIP install -q "numpy==1.26.4" "opencv-python==4.8.1.78" "opencv-contrib-python==4.8.1.78"
-.venv-mp/bin/python -c "import torch,mmpose,diffusers; print('MusePose venv OK |',torch.__version__,'| cuda',torch.cuda.is_available())"
+.venv-mp/bin/python -c "import torch,mmpose,diffusers,cv2; print('MusePose venv OK | torch',torch.__version__,'| cuda',torch.cuda.is_available())"
 .venv-mp/bin/python downloading_weights.py
 
-# ============================================================================
 echo "==================== MuseTalk venv ===================="
 cd "$WS/MuseTalk"
 python3.10 -m venv .venv-mt
@@ -59,10 +53,9 @@ $MIM install mmengine ; $MIM install "mmcv==2.0.1" ; $MIM install "mmdet==3.1.0"
 $PIP install -q chumpy==0.70 --no-build-isolation
 $MIM install "mmpose==1.1.0"
 $PIP install -q gdown "numpy==1.23.5" "opencv-python==4.9.0.80"
-.venv-mt/bin/python -c "import torch,mmpose,diffusers; print('MuseTalk venv OK |',torch.__version__,'| cuda',torch.cuda.is_available())"
+.venv-mt/bin/python -c "import torch,mmpose,diffusers; print('MuseTalk venv OK | torch',torch.__version__,'| cuda',torch.cuda.is_available())"
 .venv-mt/bin/python "$KIT/dl_musetalk.py" "$WS/MuseTalk/models"
 
-# ============================================================================
 echo "==================== Piper TTS venv ===================="
 cd "$KIT"
 python3.10 -m venv .venv-tts
@@ -72,6 +65,6 @@ python3.10 -m venv .venv-tts
 
 echo ""
 echo "=================================================================="
-echo " SETUP COMPLETE (MuseV from image + MusePose + MuseTalk + Piper)."
-echo " Run:  bash run.sh  YOUR_PHOTO.png  \"text to speak\"  [gesture.mp4]"
+echo " SETUP COMPLETE (MusePose + MuseTalk + Piper)."
+echo " Run:  bash run.sh  YOUR_PHOTO.png  \"text to speak\""
 echo "=================================================================="
