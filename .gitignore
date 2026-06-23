@@ -1,0 +1,29 @@
+# cloned model repos (setup.sh recreates these on the pod)
+MuseV/
+MusePose/
+MuseTalk/
+
+# big weights / model dirs
+pretrained_weights/
+checkpoints/
+models/
+*.pth
+*.pt
+*.bin
+*.onnx
+*.safetensors
+
+# python venvs
+.venv*/
+__pycache__/
+*.pyc
+
+# generated media / outputs
+output/
+outputs/
+results/
+*.mp4
+*.wav
+*.png
+*.jpg
+*.jpeg
